@@ -2,13 +2,23 @@ syntax = "proto3";
 
 package bam_preconf;
 
+// Which edge of the forwarding path produced an update
+enum PreconfStage {
+  PRECONF_STAGE_UNSPECIFIED = 0;
+  PRECONF_STAGE_DISPATCHED = 1;
+  PRECONF_STAGE_COMMITTED = 2;
+}
+
 message PreconfUpdate {
   uint64 slot = 1;
   uint32 sequence_id = 2;
   uint32 bundle_position = 3;
   bool is_revert_on_error = 4;
   bytes transaction = 5;
+  // Present after the validator runtime reports an outcome. Absent for
+  // dispatch-time updates, which are emitted before execution.
   optional bool execution_success = 6;
+  PreconfStage stage = 7;
 }
 
 message PreconfSubscribeRequest {
