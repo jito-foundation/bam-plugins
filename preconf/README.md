@@ -87,16 +87,55 @@ leader's slot, since that work is the most likely to miss. When that happens the
 still published, so a transaction may appear only once, as `PRECONF_STAGE_COMMITTED`. Never
 assume a dispatch edge precedes every commit edge.
 
+## Finding a node
+
+The registry lists every mainnet BAM node:
+
+```sh
+curl -s https://mainnet.registry.bam.jito.wtf/v1/nodes
+```
+
+```json
+{
+  "generated_at": "2026-12-08T20:54:30.62614Z",
+  "nodes": [
+    { "ip": "63.254.163.37", "grpc_port": 50056, "region": "tyo-mainnet-bam-2-tee" },
+    { "ip": "198.13.140.227", "grpc_port": 50056, "region": "fra-mainnet-bam-2-tee" }
+  ]
+}
+```
+
+Two things to note:
+
+- **Use the `ip` as given.** It is the identity the node's TLS certificate is issued for, so
+  connecting to it verifies cleanly. See [Connecting](#connecting).
+- **Ignore `grpc_port`.** That is the BAM node API, a different service. The preconf stream is
+  on **`50062`**.
+
+So to pick a node in a region:
+
+```sh
+curl -s https://mainnet.registry.bam.jito.wtf/v1/nodes \
+  | jq -r '.nodes[] | select(.region | startswith("tyo")) | "https://\(.ip):50062"'
+```
+
+```
+https://63.254.163.37:50062
+https://208.91.109.115:50062
+```
+
+Nodes are spread across many regions, with more than one per region. Preconfirmations are
+latency-sensitive, so prefer a node close to you, and be ready to fail over to another.
+
 ## Connecting
 
 The stream is served over TLS. Connect with an `https://` endpoint and a TLS-enabled channel.
 
-- **Connect using whatever name is on the node's certificate — usually its IP, not its
-  hostname.** The node serves an ACME-issued certificate covering the identifiers its operator
-  registered, and BAM nodes are currently issued **IP-only** certificates. Connecting to
+- **Connect by IP, not by hostname.** BAM nodes are currently issued **IP-only** certificates,
+  covering the address the [registry](#finding-a-node) publishes. Connecting to
   `https://<hostname>:50062` sends a server name the node has no certificate for, and the
-  handshake is refused (see [Troubleshooting](#troubleshooting-accessdenied)). Check what a
-  node actually serves with:
+  handshake is refused (see [Troubleshooting](#troubleshooting-accessdenied)). To confirm what
+  a node serves:
 
   ```sh
   echo | openssl s_client -connect <node-ip>:50062 -alpn h2 2>/dev/null \
