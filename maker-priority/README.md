@@ -21,6 +21,16 @@ This assumes you have sent a configuration to Jito Labs. Configurations should i
 - The public key of the writable account being updated for a particular market
 - The instruction data offset and length of the seqno/nonce for the enrolled program
 
+### Configuration requirements
+
+Jito Labs checks every configuration on-chain before enrolling or changing it, and may re-check enrolled configurations at any time. A configuration that fails these checks is not enrolled, and a change to a program whose existing configuration fails them is held until the failing entries are removed.
+
+- **Program**: deployed and executable on the network you are enrolling on. Mainnet and testnet are configured separately, so a program deployed only on testnet cannot be enrolled on mainnet.
+- **Writable accounts (markets)**: each must be owned by the enrolled program, normally a PDA of that program. Accounts owned by any other program are rejected.
+- **Accounts not yet created**: each writable account should exist on-chain when you request enrollment. If a market will be created later, say so in your request so it can be enrolled ahead of time.
+- **Signer**: a plain wallet (owned by the System Program) that pays the transaction fee. It must not also be one of your writable accounts, and it can be enrolled for only one program.
+- **Retired markets**: when you close a market account or stop using a signer, ask Jito Labs to remove it from your configuration.
+
 Transaction packets are expected to:
 - Have only a single signer
 - That signer is enrolled in the plugin
