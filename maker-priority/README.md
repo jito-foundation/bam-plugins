@@ -99,6 +99,10 @@ Use each node's `ip` with these ports. `grpc_port` is the validator port; MPP do
 | Plugin TPU (UDP) | `<ip>:5012` |
 | HTTP API (`/api/v1/mpp/config`, `/api/v1/validators`) | `https://<ip>:9443` |
 
+> **Important:** anything using port `9090` for the BAM node API should use
+> `9443` instead. `9443` is the TLS version of the BAM node API, and `9090` is
+> targeted for future deprecation.
+
 List every plugin TPU destination:
 
 ```
