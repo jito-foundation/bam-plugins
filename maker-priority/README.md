@@ -3,7 +3,7 @@ This repository contains resources for onboarding to the BAM MPP Plugin.
 
 The Plugin TPU operates as a UDP server and will expect wire format Solana transactions exactly as they are received on UDP TPUs.
 
-We recommend sending price updates to all enabled regions in-order to avoid maintaining complex leader tracking logic.
+We recommend sending price updates to every BAM node in the [BAM node registry](#finding-bam-nodes) to avoid maintaining complex leader tracking logic.
 
 ## Usage
 
@@ -44,16 +44,16 @@ Transaction packets are expected to:
 
 ## Recommendations
 - Since Maker transactions are prioritized for top of the batch, the set loaded accounts data size instruction is often overkill when considering the minimum compute unit price of 1 lamport per compute unit and top of batch prioritization
-- To avoid complex leader tracking logic, we recommend sending price updates to all enabled regions
-- To ensure your transactions are being sent to the proper BAM Node host in the event of a DNS failover, periodically poll for enabled BAM Node via DNS or derive MPP . See `Enabled Mainnet Regions`
+- To avoid complex leader tracking logic, we recommend sending price updates to every node in the BAM node registry
+- Fetch the registry every 60 seconds so your destinations follow nodes as they join, drain or fail over. See [Finding BAM Nodes](#finding-bam-nodes)
 
 
 ## Am I Enrolled? 
 
-Query a specific BAM Node to see if your signer and program are enrolled.
+Query any BAM node from the [registry](#finding-bam-nodes) by IP to see if your signer and program are enrolled.
 
 ```
-curl -sS http://frankfurt.mainnet.bam.jito.wtf:9090/api/v1/mpp/config
+curl -sS https://63.254.180.11:9443/api/v1/mpp/config
 ```
 
 ## What Validators on the Leader Schedule are Connected to BAM Nodes?
@@ -66,42 +66,60 @@ curl -sS https://explorer.bam.dev/api/v1/validators
 ## What Nodes are Connected to a Validator?
 
 ```
-curl -sS http://frankfurt.mainnet.bam.jito.wtf:9090/api/v1/validators
+curl -sS https://63.254.180.11:9443/api/v1/validators
 ```
 
-## Enabled Regions
+## Finding BAM Nodes
 
-| Domain      | PTPU Port   |
-| ----------- | ----------- |
-| dfw.testnet.bam.jito.wtf  | 5012       |
-| fra.testnet.bam.jito.wtf  | 5012       |
-| ewr.testnet.bam.jito.wtf  | 5012       |
-| slc.testnet.bam.jito.wtf  | 5012       |
+The BAM node registry publishes the list of healthy BAM nodes that are accepting traffic. Send to the node IPs in this list rather than to regional DNS names.
 
-## Enabled Mainnet Regions
+| Network | Registry |
+| ------- | -------- |
+| Mainnet | `https://mainnet.registry.bam.jito.wtf/v1/nodes` |
+| Testnet | `https://testnet.registry.bam.jito.wtf/v1/nodes` |
 
-**IMPORTANT**: Derive UDP destinations from gossip contact info or periodically poll for these DNS records to ensure your transactions are being sent to the proper BAM Node host in the event of a DNS failover. These records have a TTL of 300 seconds.
+```
+curl -sS https://mainnet.registry.bam.jito.wtf/v1/nodes | jq .
+```
 
+```json
+{
+  "generated_at": "2026-12-09T18:05:30.64027Z",
+  "nodes": [
+    { "ip": "63.254.180.11", "grpc_port": 50056, "region": "sea-mainnet-bam-1-tee" },
+    { "ip": "63.254.180.13", "grpc_port": 50056, "region": "sea-mainnet-bam-2-tee" }
+  ]
+}
+```
 
-| Domain      | PTPU Port   |
-| ----------- | ----------- |
-| ams.mainnet.bam.jito.wtf  | 5012       |
-| dfw.mainnet.bam.jito.wtf  | 5012       |
-| dub.mainnet.bam.jito.wtf  | 5012       |
-| fra.mainnet.bam.jito.wtf  | 5012       |
-| hkg.mainnet.bam.jito.wtf  | 5012       |
-| iad.mainnet.bam.jito.wtf  | 5012       |
-| lax.mainnet.bam.jito.wtf  | 5012       |
-| lon.mainnet.bam.jito.wtf  | 5012       |
-| ewr.mainnet.bam.jito.wtf  | 5012       |
-| pit.mainnet.bam.jito.wtf  | 5012       |
-| sin.mainnet.bam.jito.wtf  | 5012       |
-| sea.mainnet.bam.jito.wtf  | 5012       |
-| sqq.mainnet.bam.jito.wtf  | 5012       |
-| slc.mainnet.bam.jito.wtf  | 5012       |
-| tyo.mainnet.bam.jito.wtf  | 5012       |
+Use each node's `ip` with these ports. `grpc_port` is the validator port; MPP does not use it.
 
+| Endpoint | Address |
+| -------- | ------- |
+| Plugin TPU (UDP) | `<ip>:5012` |
+| HTTP API (`/api/v1/mpp/config`, `/api/v1/validators`) | `https://<ip>:9443` |
 
+List every plugin TPU destination:
+
+```
+curl -sS https://mainnet.registry.bam.jito.wtf/v1/nodes | jq -r '.nodes[] | "\(.ip):5012"'
+```
+
+- **Fetch the registry every 60 seconds.** It is regenerated every 60 seconds and only lists nodes that are healthy right now.
+- **Connect to the HTTP API by IP.** Each node's TLS certificate names its IP address, so an HTTPS request to a regional DNS name fails the certificate check. Use normal certificate verification; no pinning or custom CA is needed.
+- **Targeting the leader's node (optional).** Look up the leader in `https://explorer.bam.dev/api/v1/validators` and match its `bam_node_connection` to a `region` in the registry. That value reflects the validator's connection within about the last minute; it does not predict a switch. Sending to every node avoids this.
+
+The plugin TPU, the wire format, enrollment and the fee floor are unchanged.
+
+### Migrating from regional hostnames
+
+The `<region>.{mainnet,testnet}.bam.jito.wtf` names and the plain-HTTP API on port 9090 keep working during the migration window. After it, port 9090 and the regional names are retired. Regional names also no longer cover every node: each one points at a single node in its region, so sending to them alone misses nodes.
+
+| | Before | After |
+| - | ------ | ----- |
+| Plugin TPU | `sea.mainnet.bam.jito.wtf:5012` | `63.254.180.11:5012` |
+| Config | `http://sea.mainnet.bam.jito.wtf:9090/api/v1/mpp/config` | `https://63.254.180.11:9443/api/v1/mpp/config` |
+| Validators | `http://sea.mainnet.bam.jito.wtf:9090/api/v1/validators` | `https://63.254.180.11:9443/api/v1/validators` |
 
 ## MPP Transaction Endpoint
 
