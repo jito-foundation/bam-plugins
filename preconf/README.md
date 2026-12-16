@@ -128,8 +128,8 @@ https://208.91.109.115:50062
 Most regions have more than one node. Preconfirmations are latency-sensitive, so prefer a node
 close to you, and be ready to fail over to another from the same list.
 
-The `<region>.mainnet.bam.jito.wtf` names keep working during the registry migration and are
-retired after it. Each now points at a single node in its region, so take node IPs from the
+The `<region>.mainnet.bam.jito.wtf` names keep working until **February 1, 2027**, when they are
+retired. Each now points at a single node in its region, so take node IPs from the
 registry rather than resolving those names.
 
 ## Connecting

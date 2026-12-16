@@ -101,7 +101,7 @@ Use each node's `ip` with these ports. `grpc_port` is the validator port; MPP do
 
 > **Important:** anything using port `9090` for the BAM node API should use
 > `9443` instead. `9443` is the TLS version of the BAM node API, and `9090` is
-> targeted for future deprecation.
+> scheduled to be removed on February 1, 2027.
 
 List every plugin TPU destination:
 
@@ -117,7 +117,7 @@ The plugin TPU, the wire format, enrollment and the fee floor are unchanged.
 
 ### Migrating from regional hostnames
 
-The `<region>.{mainnet,testnet}.bam.jito.wtf` names and the plain-HTTP API on port 9090 keep working during the migration window. After it, port 9090 and the regional names are retired. Regional names also no longer cover every node: each one points at a single node in its region, so sending to them alone misses nodes.
+The `<region>.{mainnet,testnet}.bam.jito.wtf` names and the plain-HTTP API on port 9090 keep working until **February 1, 2027**, when port 9090 and the regional names are retired. Regional names also no longer cover every node: each one points at a single node in its region, so sending to them alone misses nodes.
 
 | | Before | After |
 | - | ------ | ----- |
