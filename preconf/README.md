@@ -87,16 +87,60 @@ leader's slot, since that work is the most likely to miss. When that happens the
 still published, so a transaction may appear only once, as `PRECONF_STAGE_COMMITTED`. Never
 assume a dispatch edge precedes every commit edge.
 
+## Finding a node
+
+The BAM node registry publishes the list of healthy mainnet BAM nodes. It is refreshed every
+60 seconds.
+
+```sh
+curl -sS https://mainnet.registry.bam.jito.wtf/v1/nodes | jq .
+```
+
+```json
+{
+  "generated_at": "2026-12-09T18:05:30.64027Z",
+  "nodes": [
+    { "ip": "63.254.163.37", "grpc_port": 50056, "region": "tyo-mainnet-bam-2-tee" },
+    { "ip": "208.91.109.115", "grpc_port": 50056, "region": "tyo-mainnet-bam-1-tee" }
+  ]
+}
+```
+
+- **Use the `ip` as given.** It is the identity the node's TLS certificate is issued for, so
+  connecting to it verifies cleanly. See [Connecting](#connecting).
+- **Ignore `grpc_port`.** That is the validator port, a different service. The preconf stream
+  is on **`50062`**.
+- **The `region` field is the node's name.** The text before the first `-` is its region
+  (`tyo` is Tokyo).
+
+To list the stream endpoints in one region:
+
+```sh
+curl -sS https://mainnet.registry.bam.jito.wtf/v1/nodes \
+  | jq -r '.nodes[] | select(.region | startswith("tyo")) | "https://\(.ip):50062"'
+```
+
+```
+https://63.254.163.37:50062
+https://208.91.109.115:50062
+```
+
+Most regions have more than one node. Preconfirmations are latency-sensitive, so prefer a node
+close to you, and be ready to fail over to another from the same list.
+
+The `<region>.mainnet.bam.jito.wtf` names keep working until **February 1, 2027**, when they are
+retired. Each now points at a single node in its region, so take node IPs from the
+registry rather than resolving those names.
+
 ## Connecting
 
 The stream is served over TLS. Connect with an `https://` endpoint and a TLS-enabled channel.
 
-- **Connect using whatever name is on the node's certificate — usually its IP, not its
-  hostname.** The node serves an ACME-issued certificate covering the identifiers its operator
-  registered, and BAM nodes are currently issued **IP-only** certificates. Connecting to
+- **Connect by IP, not by hostname.** BAM nodes are issued **IP-only** certificates covering
+  the address the [registry](#finding-a-node) publishes. Connecting to
   `https://<hostname>:50062` sends a server name the node has no certificate for, and the
-  handshake is refused (see [Troubleshooting](#troubleshooting-accessdenied)). Check what a
-  node actually serves with:
+  handshake is refused (see [Troubleshooting](#troubleshooting-accessdenied)). To confirm what
+  a node serves:
 
   ```sh
   echo | openssl s_client -connect <node-ip>:50062 -alpn h2 2>/dev/null \
@@ -142,7 +186,7 @@ certificate resolver found no certificate matching the name your client asked fo
 aborted the handshake.
 
 Almost always the cause is connecting by hostname to a node holding an IP-only certificate.
-Dial the IP literal instead:
+Dial the IP literal from the [registry](#finding-a-node) instead:
 
 ```sh
 # Refused: asks for "tyo.mainnet.bam.jito.wtf", no matching certificate.
@@ -153,8 +197,9 @@ https://63.254.163.37:50062
 ```
 
 This is a certificate-name check, not a downgrade: the certificate is verified against the
-same public CA chain either way. The [subscriber in this crate](src/main.rs) does the
-hostname → IP rewrite for you, so you can keep passing the hostname.
+same public CA chain either way. The [subscriber in this crate](src/main.rs) rewrites a
+hostname endpoint to the IP it resolves to, but pass a registry IP: the regional names are
+being retired, and each resolves to only one node in its region.
 
 A real authorization failure looks different — it is a gRPC status, arriving *after* the
 handshake succeeds:
