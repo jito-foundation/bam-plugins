@@ -1,14 +1,11 @@
 # BAM Plugins
 
-## Maker Prioritization Plugin
+Example code for BAM plugins. All documentation is on bam.dev:
 
-MPP enables sequence number coalesced transactions for high TPS write operations. Transactions accepted by the MPP plugin are limit to pure-writes to the enrolled program. CPI is disallowed. A high floor microlamport per CU requirement is in-place to incentivize efficient updates to market state.
+- **Maker Priority Plugin (MPP):** [bam.dev/docs/bam/maker-plugin](https://bam.dev/docs/bam/maker-plugin/how-it-works/)
+- **Preconfirmations:** [bam.dev/docs/bam/preconfirmations](https://bam.dev/docs/bam/preconfirmations/)
 
-See [`maker-priority/README.md`](maker-priority/README.md) for more information.
+## Examples
 
-## Preconfirmed Transactions
-
-The BAM preconf firehose contains pre-confirmed but committed to state transactions processed by BAM leaders. Validators can opt-out of having their preconfirmed transactions included in this stream.
-
-See [`preconf/README.md`](preconf/README.md) for the wire format and how to get access, and
-[`preconf/`](preconf) for a runnable client.
+- [`preconf/`](preconf): a Rust subscriber for the preconfirmation stream
+- [jito-labs/mpp-sender](https://github.com/jito-labs/mpp-sender): a Rust sender for maker updates

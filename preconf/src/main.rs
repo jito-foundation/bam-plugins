@@ -205,10 +205,11 @@ fn print_update(update: &PreconfUpdate) {
     };
 
     println!(
-        "{stage} slot={} seq_id={} bundle_position={} revert_on_error={} execution={execution} tx_bytes={}",
+        "{stage} slot={} seq_id={} bundle_position={} bundle_length={} revert_on_error={} execution={execution} tx_bytes={}",
         update.slot,
         update.sequence_id,
         update.bundle_position,
+        update.bundle_length,
         update.is_revert_on_error,
         update.transaction.len(),
     );
